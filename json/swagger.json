@@ -1175,6 +1175,42 @@
         "operationId": "NumbersOrder"
       }
     },
+    "/numbers/reactivate": {
+      "post": {
+        "tags": ["Numbers"],
+        "parameters": [
+          {
+            "in": "formData",
+            "name": "number",
+            "description": "The phone number to reactivate.",
+            "required": true,
+            "type": "string",
+            "x-ms-summary": "Number"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": { "$ref": "#/definitions/NumberReactivateResponse" }
+          },
+          "400": {
+            "description": "The number cannot be reactivated. The error is contact_support if the number has been booked by another account in the meantime, otherwise it names the missing payment method requirement.",
+            "schema": { "$ref": "#/definitions/NumberReactivateResponse" }
+          },
+          "402": {
+            "description": "The invoice linked to the number is unpaid and the balance does not cover it. The invoice has to be paid in the dashboard first.",
+            "schema": { "$ref": "#/definitions/NumberReactivateResponse" }
+          },
+          "404": {
+            "description": "The number was never held by this account or the 14-day reactivation window has passed.",
+            "schema": { "$ref": "#/definitions/NumberReactivateResponse" }
+          }
+        },
+        "summary": "Reactivate Number",
+        "description": "Reactivates a deleted number within 14 days of its deletion, or cancels a scheduled deletion before the number expires. An unpaid invoice linked to the number is settled from the account balance if the balance covers it.",
+        "operationId": "NumbersReactivate"
+      }
+    },
     "/pricing": {
       "get": {
         "tags": ["Account"],
@@ -1259,6 +1295,28 @@
         "summary": "Get Pricing",
         "description": "Retrieves pricing information for a single country or all",
         "operationId": "Pricing"
+      }
+    },
+    "/rcs/agents": {
+      "get": {
+        "tags": ["RCS"],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "agents": {
+                  "type": "array",
+                  "items": { "$ref": "#/definitions/RcsAgent" }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List RCS Agents",
+        "description": "Retrieves all RCS agents available in the account, including generic agents provided by seven.",
+        "operationId": "RcsAgents"
       }
     },
     "/rcs/events": {
@@ -1909,6 +1967,68 @@
         "operationId": "WabaDelete"
       }
     },
+    "/waba/templates": {
+      "get": {
+        "tags": ["WABA"],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "description": "Your registered WhatsApp Business sender number. Determines the WhatsApp Business Account whose templates are returned.",
+            "required": true,
+            "type": "string",
+            "x-ms-summary": "From"
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "description": "Only return templates with this exact name.",
+            "required": false,
+            "type": "string",
+            "x-ms-summary": "Name"
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "description": "Only return templates with this status, e.g. APPROVED, PENDING, REJECTED or PAUSED. Case-insensitive.",
+            "required": false,
+            "type": "string",
+            "x-ms-summary": "Status"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "templates": {
+                  "type": "array",
+                  "items": { "$ref": "#/definitions/WabaTemplate" }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "schema": { "$ref": "#/definitions/WabaErrorResponse" }
+          },
+          "503": {
+            "description": "The templates of the account have not been loaded yet. Retry after a few seconds.",
+            "headers": {
+              "Retry-After": {
+                "type": "integer",
+                "description": "Seconds to wait before retrying."
+              }
+            },
+            "schema": { "$ref": "#/definitions/WabaErrorResponse" }
+          }
+        },
+        "summary": "List WhatsApp Templates",
+        "description": "Retrieves the message templates of the WhatsApp Business Account behind a sender number, including their approval status and the variables to fill when sending.",
+        "operationId": "WabaTemplates"
+      }
+    },
     "/waba/events": {
       "post": {
         "tags": ["WABA"],
@@ -2339,6 +2459,28 @@
         }
       }
     },
+    "NumberReactivateResponse": {
+      "type": "object",
+      "properties": {
+        "success": { "type": "boolean" },
+        "error": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Null on success, otherwise an error code such as not_found, contact_support, payment_required, no_valid_payment_method or sepa_not_allowed_low_trust."
+        },
+        "invoice": {
+          "type": "object",
+          "description": "The unpaid invoice. Only present if error is payment_required.",
+          "properties": {
+            "id": { "type": "string" },
+            "status": { "type": "string" },
+            "amount_net": { "type": "number" },
+            "amount_gross": { "type": "number" },
+            "currency": { "type": "string" }
+          }
+        }
+      }
+    },
     "PagingMetadata": {
       "type": "object",
       "properties": {
@@ -2347,6 +2489,37 @@
         "total": { "type": "integer" },
         "limit": { "type": "integer" },
         "has_more": { "type": "boolean" }
+      }
+    },
+    "RcsAgent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique ID of the agent. Used as the from parameter when sending an RCS message."
+        },
+        "display_name": {
+          "type": "string",
+          "description": "The display name of the agent visible to the recipient."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the agent. Own agents are pending, test or launched. Generic agents are wait, approved or denied.",
+          "enum": ["pending", "test", "launched", "wait", "approved", "denied"]
+        },
+        "logo_url": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "URL to the logo of the agent. Null or empty if no logo has been uploaded and always null for generic agents."
+        },
+        "created": {
+          "type": "string",
+          "description": "Creation date of the agent in the format yyyy-mm-dd hh:ii:ss."
+        },
+        "is_generic": {
+          "type": "boolean",
+          "description": "Whether this is a generic agent provided by seven that can be used by multiple customers."
+        }
       }
     },
     "Roaming": {
@@ -2668,6 +2841,61 @@
               "text": { "type": "string" }
             }
           }
+        }
+      }
+    },
+    "WabaTemplate": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "x-nullable": true },
+        "name": { "type": "string", "x-nullable": true },
+        "language": { "type": "string", "x-nullable": true },
+        "status": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Approval status as reported by WhatsApp. Only APPROVED templates can be sent."
+        },
+        "category": { "type": "string", "x-nullable": true },
+        "rejected_reason": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Reason given by WhatsApp for a rejection, otherwise null."
+        },
+        "parameter_format": {
+          "type": "string",
+          "description": "POSITIONAL for numbered placeholders or NAMED for named placeholders. For NAMED templates, pass the variable names as parameter_name."
+        },
+        "variables": {
+          "type": "object",
+          "description": "Placeholders to fill when sending, in order.",
+          "properties": {
+            "header": {
+              "type": "array",
+              "description": "Variable names, or numbers for positional templates, of a text header.",
+              "items": { "type": "string" }
+            },
+            "body": {
+              "type": "array",
+              "description": "Variable names, or numbers for positional templates, of the body.",
+              "items": { "type": "string" }
+            },
+            "buttons": {
+              "type": "array",
+              "description": "Buttons that need a parameter.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": { "type": "integer" },
+                  "type": { "type": "string", "enum": ["URL", "COPY_CODE"] }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "type": "array",
+          "description": "Template definition as returned by WhatsApp (texts, header format, buttons).",
+          "items": { "type": "object" }
         }
       }
     },
